@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الهويات — Achievers</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --ink:#132039; --ink2:#3c4d6b; --line:#dfe6f2; --bg:#f2f5fa; --card:#fff;
+  --brand:#1f3864; --gold:#b98b2e; --ok:#1f7a4d; --soft:#eaf0fa;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI",Tahoma,system-ui,sans-serif;font-size:15px}
+header{background:var(--brand);color:#fff;padding:18px 22px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.2px}
+header .sub{font-size:12.5px;opacity:.75;margin-top:3px}
+.badge{background:rgba(255,255,255,.12);padding:6px 12px;border-radius:20px;font-size:12.5px}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:16px 18px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--ink2);
+  letter-spacing:.4px;text-transform:none}
+
+/* رفع الملف */
+#drop{border:2px dashed #b9c6de;border-radius:12px;background:#fff;
+  padding:34px 20px;text-align:center;cursor:pointer;transition:.15s}
+#drop:hover,#drop.over{border-color:var(--brand);background:var(--soft)}
+#drop .big{font-size:17px;font-weight:600}
+#drop .small{font-size:13px;color:#6b7a94;margin-top:6px}
+#file{display:none}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:8px;
+  padding:9px 16px;font-size:14px;font-family:inherit;cursor:pointer}
+.btn:hover{background:#16294a}
+.btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--line)}
+.btn:focus-visible{outline:3px solid #9db6e6;outline-offset:2px}
+
+/* مؤشرات */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 16px}
+.kpi .lbl{font-size:12.5px;color:#6b7a94}
+.kpi .val{font-size:26px;font-weight:700;margin-top:4px;letter-spacing:-.5px}
+.kpi.gold .val{color:var(--gold)}
+.kpi.ok .val{color:var(--ok)}
+
+/* فلاتر */
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.f label{display:block;font-size:12.5px;color:#6b7a94;margin-bottom:5px}
+.f input,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);
+  border-radius:8px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.f input:focus,.f select:focus{outline:2px solid #9db6e6;outline-offset:1px;border-color:var(--brand)}
+
+/* جداول */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right}
+thead th{background:var(--soft);color:var(--ink2);font-weight:600;font-size:13px;
+  position:sticky;top:0}
+tbody tr:hover{background:#f8fafd}
+td.num,th.num{text-align:center;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;background:#f4f7fc;border-top:2px solid var(--brand)}
+.wrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+
+/* شريط نسبي */
+.bar{height:7px;background:#e7edf7;border-radius:5px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--brand)}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--soft);border:1px solid var(--line);border-radius:10px;
+  padding:10px 14px;font-size:13.5px}
+.chip b{display:block;font-size:19px;margin-top:3px}
+.hint{font-size:12.5px;color:#6b7a94;margin-top:10px}
+.hide{display:none}
+.err{background:#fdecee;border:1px solid #f3b8bf;color:#9c0006;
+  padding:12px 14px;border-radius:10px;font-size:14px;margin-bottom:14px}
+@media(max-width:560px){.kpi .val{font-size:22px}th,td{padding:8px 6px;font-size:13px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>لوحة الهويات</h1>
+    <div class="sub">عدد الهويات والمبالغ — موزّعة حسب الابلاين</div>
+  </div>
+  <div class="badge" id="src">لم يُرفع ملف بعد</div>
+</header>
+
+<main>
+
+<div id="errBox"></div>
+
+<div class="card" id="upCard">
+  <div id="drop">
+    <div class="big">اسحب ملف الهويات هنا أو اضغط للاختيار</div>
+    <div class="small">ملف_الهويات.xlsx — تُقرأ ورقة «الهويات» تلقائيًا</div>
+  </div>
+  <input type="file" id="file" accept=".xlsx,.xlsm">
+  <div class="hint">الملف يُقرأ داخل المتصفح فقط — لا يُرفع لأي جهة.</div>
+</div>
+
+<div id="app" class="hide">
+
+  <div class="card">
+    <h2>الفلاتر</h2>
+    <div class="filters">
+      <div class="f"><label>الأسبوع من</label><input id="w1" type="number" min="1" max="52" placeholder="الكل"></div>
+      <div class="f"><label>الأسبوع إلى</label><input id="w2" type="number" min="1" max="52" placeholder="الكل"></div>
+      <div class="f"><label>حالة الهوية</label><select id="fSt"></select></div>
+      <div class="f"><label>الابلاين</label><select id="fUp"></select></div>
+      <div class="f"><label>المورد</label><select id="fSup"></select></div>
+      <div class="f"><button class="btn ghost" id="reset">مسح الفلاتر</button></div>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">عدد الهويات المُصدَّرة</div><div class="val" id="kCount">0</div></div>
+    <div class="kpi gold"><div class="lbl">مجموع المبالغ</div><div class="val" id="kSum">0</div></div>
+    <div class="kpi ok"><div class="lbl">عدد الابلاينات</div><div class="val" id="kUp">0</div></div>
+    <div class="kpi"><div class="lbl">مدى الأسابيع</div><div class="val" id="kWk">—</div></div>
+  </div>
+
+  <div class="card">
+    <h2>حسب حالة الهوية</h2>
+    <div class="chips" id="byStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2>حسب الابلاين</h2>
+    <div class="wrap"><table id="tUp"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>حسب المورد</h2>
+    <div class="wrap"><table id="tSup"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>حسب الأسبوع</h2>
+    <div class="wrap"><table id="tWk"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>السجلات</h2>
+    <div class="wrap"><table id="tRaw"></table></div>
+    <div style="margin-top:12px"><button class="btn ghost" id="again">رفع ملف آخر</button></div>
+  </div>
+
+</div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const n0=v=>(+v||0).toLocaleString("en-US");
+let ROWS=[], MAP_SUP={}, MAP_AMT={};
+
+/* الافتراضي إذا ما انقرأت ورقة الإعدادات */
+const DEF_SUP={"فهد":"مرتضى","قحطان":"مرتضى","ناصر":"مرتضى","سجاد":"مرتضى",
+  "فقار عباس":"مرتضى","احمد زهرة":"عقيل","فقار حقي":"مرتضى"};
+const DEF_AMT={"اصدار جديد":125000,"استبدال هوية":50000,"ابلاين قديم":150000};
+
+const clean=s=>String(s==null?"":s).replace(/\s+/g," ").trim();
+
+function showErr(m){ $("#errBox").innerHTML=m?`<div class="err">${esc(m)}</div>`:""; }
+
+function readSettings(wb){
+  MAP_SUP={...DEF_SUP}; MAP_AMT={...DEF_AMT};
+  const s=wb.Sheets["الإعدادات"]; if(!s) return;
+  const g=XLSX.utils.sheet_to_json(s,{header:1,raw:true});
+  for(let i=1;i<g.length;i++){
+    const r=g[i]||[];
+    const ab=clean(r[3]), sup=clean(r[4]);      // D,E
+    const st=clean(r[6]), amt=r[7];             // G,H
+    if(ab&&sup) MAP_SUP[ab]=sup;
+    if(st&&amt!=null&&amt!=="") MAP_AMT[st]=+amt||0;
+  }
+}
+
+function readData(wb){
+  const s=wb.Sheets["الهويات"];
+  if(!s) throw new Error("ما لقيت ورقة اسمها «الهويات» داخل الملف.");
+  const g=XLSX.utils.sheet_to_json(s,{header:1,raw:true,cellDates:true});
+  const head=(g[0]||[]).map(clean);
+  const ix=name=>head.indexOf(name);
+  const cW=ix("الأسبوع"), cP=ix("الفترة"), cN=ix("الاسم"), cU=ix("الابلاين"),
+        cS=ix("المورد"), cH=ix("حالة الهوية"), cA=ix("المبلغ"), cD=ix("تاريخ الإدخال");
+  if(cN<0||cU<0||cH<0) throw new Error("أعمدة الملف ما تطابق القالب. تأكد إنه ملف_الهويات.xlsx.");
+  const out=[];
+  for(let i=1;i<g.length;i++){
+    const r=g[i]||[]; const name=clean(r[cN]); if(!name) continue;
+    const up=clean(r[cU]), st=clean(r[cH]);
+    let sup=clean(cS>=0?r[cS]:""); if(!sup) sup=MAP_SUP[up]||"—";
+    let amt=cA>=0?+r[cA]:NaN; if(!isFinite(amt)||amt===0) amt=MAP_AMT[st]||0;
+    let d=cD>=0?r[cD]:null;
+    out.push({w:+r[cW]||null, per:clean(cP>=0?r[cP]:""), name, up, sup, st, amt,
+              d:(d instanceof Date)?d:null});
+  }
+  if(!out.length) throw new Error("الملف مقروء بس ما بيه صفوف مكتوبة بعد.");
+  return out;
+}
+
+function fillSel(id,vals,label){
+  const el=$(id), cur=el.value;
+  el.innerHTML=`<option value="">الكل — ${label}</option>`+
+    vals.map(v=>`<option>${esc(v)}</option>`).join("");
+  if(vals.includes(cur)) el.value=cur;
+}
+
+function filtered(){
+  const w1=+$("#w1").value||null, w2=+$("#w2").value||null;
+  const st=$("#fSt").value, up=$("#fUp").value, sup=$("#fSup").value;
+  return ROWS.filter(r=>{
+    if(w1&&(r.w==null||r.w<w1)) return false;
+    if(w2&&(r.w==null||r.w>w2)) return false;
+    if(st&&r.st!==st) return false;
+    if(up&&r.up!==up) return false;
+    if(sup&&r.sup!==sup) return false;
+    return true;
+  });
+}
+
+function group(rows,key){
+  const m=new Map();
+  rows.forEach(r=>{
+    const k=r[key]||"—";
+    const o=m.get(k)||{k,c:0,s:0};
+    o.c++; o.s+=r.amt; m.set(k,o);
+  });
+  return [...m.values()].sort((a,b)=>b.s-a.s||b.c-a.c);
+}
+
+function drawGroup(sel,rows,key,title){
+  const g=group(rows,key);
+  const maxS=Math.max(1,...g.map(x=>x.s));
+  const tc=g.reduce((a,b)=>a+b.c,0), ts=g.reduce((a,b)=>a+b.s,0);
+  $(sel).innerHTML=
+    `<thead><tr><th>${title}</th><th class="num">عدد الهويات</th>
+      <th class="num">المبالغ</th><th style="width:34%">الحصة</th></tr></thead><tbody>`+
+    (g.length?g.map(x=>`<tr><td>${esc(x.k)}</td><td class="num">${n0(x.c)}</td>
+      <td class="num">${n0(x.s)}</td>
+      <td><div class="bar"><i style="width:${(x.s/maxS*100).toFixed(1)}%"></i></div></td></tr>`).join("")
+      :`<tr><td colspan="4" style="text-align:center;color:#6b7a94;padding:22px">لا نتائج بهذه الفلاتر</td></tr>`)+
+    `</tbody><tfoot><tr><td>المجموع</td><td class="num">${n0(tc)}</td>
+      <td class="num">${n0(ts)}</td><td></td></tr></tfoot>`;
+}
+
+function drawWeeks(rows){
+  const m=new Map();
+  rows.forEach(r=>{
+    const k=r.w==null?"—":r.w;
+    const o=m.get(k)||{k,per:r.per,c:0,s:0}; o.c++; o.s+=r.amt; if(r.per)o.per=r.per; m.set(k,o);
+  });
+  const g=[...m.values()].sort((a,b)=>(a.k==="—"?1e9:a.k)-(b.k==="—"?1e9:b.k));
+  const tc=g.reduce((a,b)=>a+b.c,0), ts=g.reduce((a,b)=>a+b.s,0);
+  $("#tWk").innerHTML=`<thead><tr><th class="num">الأسبوع</th><th>الفترة</th>
+    <th class="num">عدد الهويات</th><th class="num">المبالغ</th></tr></thead><tbody>`+
+    (g.length?g.map(x=>`<tr><td class="num">${esc(x.k)}</td><td>${esc(x.per||"—")}</td>
+      <td class="num">${n0(x.c)}</td><td class="num">${n0(x.s)}</td></tr>`).join("")
+      :`<tr><td colspan="4" style="text-align:center;color:#6b7a94;padding:22px">لا نتائج</td></tr>`)+
+    `</tbody><tfoot><tr><td colspan="2">المجموع</td><td class="num">${n0(tc)}</td>
+      <td class="num">${n0(ts)}</td></tr></tfoot>`;
+}
+
+const dt=d=>d?String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear():"—";
+
+function render(rebuildSelects){
+  if(rebuildSelects){
+    fillSel("#fSt",[...new Set(ROWS.map(r=>r.st).filter(Boolean))],"الحالات");
+    fillSel("#fUp",[...new Set(ROWS.map(r=>r.up).filter(Boolean))].sort(),"الابلاين");
+    fillSel("#fSup",[...new Set(ROWS.map(r=>r.sup).filter(Boolean))].sort(),"الموردين");
+  }
+  const R=filtered();
+  $("#kCount").textContent=n0(R.length);
+  $("#kSum").textContent=n0(R.reduce((a,b)=>a+b.amt,0));
+  $("#kUp").textContent=n0(new Set(R.map(r=>r.up).filter(Boolean)).size);
+  const ws=R.map(r=>r.w).filter(v=>v!=null);
+  $("#kWk").textContent=ws.length?(Math.min(...ws)===Math.max(...ws)?Math.min(...ws):Math.min(...ws)+" – "+Math.max(...ws)):"—";
+
+  const gs=group(R,"st");
+  $("#byStatus").innerHTML=gs.length?gs.map(x=>
+    `<div class="chip">${esc(x.k)}<b>${n0(x.c)} هوية</b>
+     <span style="color:#6b7a94">${n0(x.s)}</span></div>`).join("")
+    :`<div style="color:#6b7a94">لا نتائج بهذه الفلاتر</div>`;
+
+  drawGroup("#tUp",R,"up","الابلاين");
+  drawGroup("#tSup",R,"sup","المورد");
+  drawWeeks(R);
+
+  $("#tRaw").innerHTML=`<thead><tr><th class="num">ت</th><th class="num">الأسبوع</th>
+    <th>الاسم</th><th>الابلاين</th><th>المورد</th><th>حالة الهوية</th>
+    <th class="num">المبلغ</th><th class="num">التاريخ</th></tr></thead><tbody>`+
+    R.map((r,i)=>`<tr><td class="num">${i+1}</td><td class="num">${esc(r.w??"—")}</td>
+      <td>${esc(r.name)}</td><td>${esc(r.up)}</td><td>${esc(r.sup)}</td>
+      <td>${esc(r.st)}</td><td class="num">${n0(r.amt)}</td>
+      <td class="num">${dt(r.d)}</td></tr>`).join("")+`</tbody>`;
+}
+
+function load(files){
+  const f=files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=e=>{
+    try{
+      showErr("");
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array",cellDates:true});
+      readSettings(wb);
+      ROWS=readData(wb);
+      $("#src").textContent=f.name+" — "+ROWS.length+" سجل";
+      $("#upCard").classList.add("hide"); $("#app").classList.remove("hide");
+      render(true);
+    }catch(err){ showErr(err.message||"تعذّرت قراءة الملف."); }
+  };
+  rd.onerror=()=>showErr("تعذّرت قراءة الملف من الجهاز.");
+  rd.readAsArrayBuffer(f);
+}
+
+$("#drop").onclick=()=>$("#file").click();
+$("#file").onchange=e=>e.target.files.length&&load(e.target.files);
+$("#again").onclick=()=>{$("#app").classList.add("hide");$("#upCard").classList.remove("hide");
+  $("#file").value="";$("#src").textContent="لم يُرفع ملف بعد";};
+["w1","w2","fSt","fUp","fSup"].forEach(id=>$("#"+id).onchange=()=>render(false));
+["w1","w2"].forEach(id=>$("#"+id).oninput=()=>render(false));
+$("#reset").onclick=()=>{["w1","w2","fSt","fUp","fSup"].forEach(id=>$("#"+id).value="");render(false)};
+const dz=$("#drop");
+["dragenter","dragover"].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add("over")}));
+["dragleave","drop"].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove("over")}));
+dz.addEventListener("drop",e=>e.dataTransfer.files.length&&load(e.dataTransfer.files));
+</script>
+</body>
+</html>
